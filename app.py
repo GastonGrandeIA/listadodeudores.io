@@ -16,7 +16,7 @@ app.secret_key = os.environ.get("SESSION_SECRET", "fallback-secret-key")
 # n8n webhook URLs from environment variables
 N8N_DATA_WEBHOOK = os.getenv("N8N_DATA_WEBHOOK", "https://8701a9311abe.ngrok-free.app/webhook-test/crear-clientes")
 N8N_FILTER_WEBHOOK = os.getenv("N8N_FILTER_WEBHOOK", "https://8701a9311abe.ngrok-free.app/webhook-test/buscar-clientes")
-N8N_REMINDER_WEBHOOK = os.getenv("N8N_REMINDER_WEBHOOK", "https://default-webhook-url.com/reminder")
+N8N_REMINDER_WEBHOOK = os.getenv("N8N_REMINDER_WEBHOOK", "https://8701a9311abe.ngrok-free.app/webhook-test/envio_recordatorio")
 N8N_SHEET_DATA_WEBHOOK = os.getenv("N8N_SHEET_DATA_WEBHOOK", "https://8701a9311abe.ngrok-free.app/webhook-test/buscar-clientes")
 
 # Predefined client list for dropdown
