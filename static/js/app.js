@@ -32,9 +32,6 @@ class LlamadasApp {
             this.toggleCustomClient('carga');
         });
 
-        document.getElementById('cliente-filtro-personalizado-btn').addEventListener('click', () => {
-            this.toggleCustomClient('filtro');
-        });
 
         // Tab change events
         document.querySelectorAll('[data-bs-toggle="tab"]').forEach(tab => {
@@ -150,9 +147,7 @@ class LlamadasApp {
             const desdeDate = document.getElementById('desde-fecha').value;
             const hastaDate = document.getElementById('hasta-fecha').value;
             const clienteSelect = document.getElementById('cliente-filtro-select');
-            const clienteCustom = document.getElementById('cliente-filtro-custom');
-            const cliente = clienteCustom.classList.contains('d-none') ? 
-                           clienteSelect.value : clienteCustom.value;
+            const cliente = clienteSelect.value;
 
             // Show loading state
             submitBtn.disabled = true;
