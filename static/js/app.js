@@ -22,9 +22,9 @@ class LlamadasApp {
             this.handleFiltrosSubmit(e);
         });
 
-        // Export CSV button
-        document.getElementById('export-csv-btn').addEventListener('click', () => {
-            this.handleExportCSV();
+        // Export Excel button
+        document.getElementById('export-excel-btn').addEventListener('click', () => {
+            this.handleExportExcel();
         });
 
         // Custom client buttons
@@ -86,11 +86,27 @@ class LlamadasApp {
             const clienteCustom = document.getElementById('cliente-carga-custom');
             const cliente = clienteCustom.classList.contains('d-none') ? 
                            clienteSelect.value : clienteCustom.value;
+            const email = document.getElementById('email-cliente').value;
+            const telefono = document.getElementById('telefono-cliente').value;
             const llamadas = document.getElementById('llamadas-cantidad').value;
 
             // Validate
-            if (!fecha || !cliente || !llamadas) {
+            if (!fecha || !cliente || !email || !telefono || !llamadas) {
                 this.showMessage(messageDiv, 'Todos los campos son obligatorios', 'danger');
+                return;
+            }
+
+            // Validate email format
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                this.showMessage(messageDiv, 'Por favor ingrese un email válido', 'danger');
+                return;
+            }
+
+            // Validate phone format (basic validation for numbers, spaces, dashes, parentheses)
+            const phoneRegex = /^[\d\-\+\s\(\)]{7,15}$/;
+            if (!phoneRegex.test(telefono)) {
+                this.showMessage(messageDiv, 'Por favor ingrese un teléfono válido (7-15 dígitos)', 'danger');
                 return;
             }
 
@@ -112,6 +128,8 @@ class LlamadasApp {
                 body: JSON.stringify({
                     fecha: fecha,
                     cliente: cliente,
+                    email: email,
+                    telefono: telefono,
                     llamadas: llamadas
                 })
             });
@@ -185,15 +203,15 @@ class LlamadasApp {
         }
     }
 
-    async handleExportCSV() {
-        const button = document.getElementById('export-csv-btn');
+    async handleExportExcel() {
+        const button = document.getElementById('export-excel-btn');
         const originalText = button.textContent;
 
         try {
             button.disabled = true;
             button.textContent = 'Exportando...';
 
-            const response = await fetch('/api/export-csv');
+            const response = await fetch('/api/export-excel');
 
             if (response.ok) {
                 const blob = await response.blob();
@@ -201,24 +219,24 @@ class LlamadasApp {
                 const a = document.createElement('a');
                 a.style.display = 'none';
                 a.href = url;
-                a.download = `llamadas_clientes_${new Date().toISOString().split('T')[0]}.csv`;
+                a.download = `llamadas_clientes_${new Date().toISOString().split('T')[0]}.xlsx`;
                 document.body.appendChild(a);
                 a.click();
                 window.URL.revokeObjectURL(url);
                 document.body.removeChild(a);
                 
                 this.showMessage(document.getElementById('filtros-message'), 
-                               'Archivo CSV descargado exitosamente', 'success');
+                               'Archivo Excel descargado exitosamente', 'success');
             } else {
                 const result = await response.json();
                 this.showMessage(document.getElementById('filtros-message'), 
-                               result.error || 'Error al exportar CSV', 'danger');
+                               result.error || 'Error al exportar Excel', 'danger');
             }
 
         } catch (error) {
-            console.error('Error al exportar CSV:', error);
+            console.error('Error al exportar Excel:', error);
             this.showMessage(document.getElementById('filtros-message'), 
-                           'Error de conexión al exportar CSV', 'danger');
+                           'Error de conexión al exportar Excel', 'danger');
         } finally {
             button.disabled = false;
             button.textContent = originalText;

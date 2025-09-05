@@ -83,6 +83,19 @@
                                     </div>
                                     
                                     <div class="mb-3">
+                                        <label for="email-cliente" class="form-label">E-Mail del Cliente *</label>
+                                        <input type="email" class="form-control" id="email-cliente" 
+                                               placeholder="cliente@ejemplo.com" required>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="telefono-cliente" class="form-label">Teléfono del Cliente *</label>
+                                        <input type="tel" class="form-control" id="telefono-cliente" 
+                                               placeholder="3534123456" pattern="[0-9\-\+\s\(\)]{7,15}" required>
+                                        <div class="form-text">Ingrese un número de teléfono válido (7-15 dígitos)</div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
                                         <label for="llamadas-cantidad" class="form-label">Cantidad de Llamadas *</label>
                                         <input type="number" class="form-control" id="llamadas-cantidad" 
                                                min="1" step="1" required>
@@ -135,8 +148,8 @@
                                     </div>
                                     
                                     <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                                        <button type="button" class="btn btn-secondary" id="export-csv-btn">
-                                            Exportar CSV
+                                        <button type="button" class="btn btn-secondary" id="export-excel-btn">
+                                            Exportar Excel
                                         </button>
                                         <button type="submit" class="btn btn-primary">
                                             Aplicar Filtros

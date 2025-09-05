@@ -45,13 +45,15 @@ def submit_call_data():
         data = request.get_json()
         
         # Validate required fields
-        if not data.get('fecha') or not data.get('cliente') or not data.get('llamadas'):
+        if not data.get('fecha') or not data.get('cliente') or not data.get('email') or not data.get('telefono') or not data.get('llamadas'):
             return jsonify({'success': False, 'error': 'Todos los campos son obligatorios'}), 400
         
         # Prepare data for webhook
         webhook_data = {
             'fecha': data['fecha'],
             'cliente': data['cliente'],
+            'email': data['email'],
+            'telefono': data['telefono'],
             'cantidad_llamadas': int(data['llamadas']),
             'timestamp': datetime.now().isoformat()
         }
@@ -147,9 +149,9 @@ def send_reminder():
         app.logger.error(f"Error inesperado: {str(e)}")
         return jsonify({'success': False, 'error': 'Error interno del servidor'}), 500
 
-@app.route('/api/export-csv')
-def export_csv():
-    """Export filtered data to CSV - gets data from the same filter webhook"""
+@app.route('/api/export-excel')
+def export_excel():
+    """Export filtered data to Excel - gets data from the same filter webhook"""
     try:
         # Send an empty filter request to get all data for export
         filter_data = {
@@ -176,7 +178,7 @@ def export_csv():
                 if not data:
                     return jsonify({'success': False, 'error': 'No hay datos para exportar'}), 404
                 
-                # Convert to DataFrame and then to CSV
+                # Convert to DataFrame and then to Excel
                 df = pd.DataFrame(data)
                 
                 # Ensure proper column names in Spanish - map the actual webhook column names
@@ -194,19 +196,54 @@ def export_csv():
                 if 'row_number' in df.columns:
                     df = df.drop('row_number', axis=1)
                 
-                # Create CSV
-                output = StringIO()
-                df.to_csv(output, index=False, encoding='utf-8-sig')
-                csv_data = output.getvalue()
+                # Create Excel file in memory
+                from io import BytesIO
+                output = BytesIO()
+                
+                # Create Excel writer with proper buffer handling
+                writer = pd.ExcelWriter(output, engine='openpyxl')
+                df.to_excel(writer, sheet_name='Llamadas Clientes', index=False)
+                
+                # Get the workbook and worksheet for formatting
+                workbook = writer.book
+                worksheet = writer.sheets['Llamadas Clientes']
+                
+                # Format headers
+                from openpyxl.styles import Font, PatternFill, Alignment
+                header_font = Font(bold=True, color='FFFFFF')
+                header_fill = PatternFill(start_color='159947', end_color='159947', fill_type='solid')
+                
+                for cell in worksheet[1]:
+                    cell.font = header_font
+                    cell.fill = header_fill
+                    cell.alignment = Alignment(horizontal='center')
+                
+                # Auto-adjust column widths
+                for column in worksheet.columns:
+                    max_length = 0
+                    column = [cell for cell in column]
+                    for cell in column:
+                        try:
+                            if len(str(cell.value)) > max_length:
+                                max_length = len(str(cell.value))
+                        except:
+                            pass
+                    adjusted_width = min(max_length + 2, 50)
+                    worksheet.column_dimensions[column[0].column_letter].width = adjusted_width
+                
+                # Save and close the writer
+                writer.close()
+                
+                excel_data = output.getvalue()
                 
                 # Create response
-                response = make_response(csv_data)
-                response.headers['Content-Type'] = 'text/csv; charset=utf-8'
-                response.headers['Content-Disposition'] = f'attachment; filename=llamadas_clientes_{datetime.now().strftime("%Y%m%d_%H%M%S")}.csv'
+                response = make_response(excel_data)
+                response.headers['Content-Type'] = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                response.headers['Content-Disposition'] = f'attachment; filename=llamadas_clientes_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx'
                 
                 return response
             except ValueError as json_error:
-                app.logger.error(f"Error parsing JSON response from webhook for CSV export: {json_error}")
+                app.logger.error(f"Error parsing JSON response from webhook for Excel export: {json_error}")
                 return jsonify({'success': False, 'error': 'Error al procesar respuesta del webhook'}), 500
         else:
             app.logger.error(f"Error al obtener datos para exportar: {response.status_code} - {response.text}")
