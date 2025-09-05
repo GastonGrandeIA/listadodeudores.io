@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Llamadas de Ventas</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Header with Image -->
+        <div class="row">
+            <div class="col-12 text-center py-3">
+                <img src="{{ url_for('static', filename='images/logo-la-marchesina.png') }}" 
+                     alt="Logo La Marchesina" class="img-fluid header-logo">
+                <h1 class="main-title mt-3">Gestión de Llamadas de Ventas</h1>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="row">
+            <div class="col-12">
+                <ul class="nav nav-tabs custom-tabs" id="mainTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="carga-tab" data-bs-toggle="tab" 
+                                data-bs-target="#carga-panel" type="button" role="tab">
+                            Carga de Información
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="filtros-tab" data-bs-toggle="tab" 
+                                data-bs-target="#filtros-panel" type="button" role="tab">
+                            Filtros y Visualización de Datos
+                        </button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Tab Content -->
+        <div class="tab-content mt-4" id="mainTabContent">
+            <!-- Carga de Información Tab -->
+            <div class="tab-pane fade show active" id="carga-panel" role="tabpanel">
+                <div class="row justify-content-center">
+                    <div class="col-md-8 col-lg-6">
+                        <div class="card custom-card">
+                            <div class="card-header">
+                                <h3 class="card-title">Registrar Llamadas a Clientes</h3>
+                            </div>
+                            <div class="card-body">
+                                <form id="carga-form">
+                                    <div class="mb-3">
+                                        <label for="fecha-carga" class="form-label">Fecha *</label>
+                                        <input type="date" class="form-control" id="fecha-carga" required>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="cliente-carga" class="form-label">Nombre del Cliente *</label>
+                                        <div class="input-group">
+                                            <select class="form-select" id="cliente-carga-select">
+                                                <option value="">Seleccionar cliente existente...</option>
+                                                {% for client in clients %}
+                                                <option value="{{ client }}">{{ client }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <button type="button" class="btn btn-outline-secondary" id="cliente-personalizado-btn">
+                                                Personalizado
+                                            </button>
+                                        </div>
+                                        <input type="text" class="form-control mt-2 d-none" 
+                                               id="cliente-carga-custom" placeholder="Escribir nombre personalizado">
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="email-cliente" class="form-label">E-Mail del Cliente *</label>
+                                        <input type="email" class="form-control" id="email-cliente" 
+                                               placeholder="cliente@ejemplo.com" required>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="telefono-cliente" class="form-label">Teléfono del Cliente *</label>
+                                        <input type="tel" class="form-control" id="telefono-cliente" 
+                                               placeholder="3534123456" pattern="[0-9\-\+\s\(\)]{7,15}" required>
+                                        <div class="form-text">Ingrese un número de teléfono válido (7-15 dígitos)</div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="llamadas-cantidad" class="form-label">Cantidad de Llamadas *</label>
+                                        <input type="number" class="form-control" id="llamadas-cantidad" 
+                                               min="1" step="1" required>
+                                    </div>
+                                    
+                                    <div class="d-grid">
+                                        <button type="submit" class="btn btn-primary">
+                                            Registrar Llamadas
+                                        </button>
+                                    </div>
+                                </form>
+                                
+                                <div id="carga-message" class="mt-3"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filtros y Visualización Tab -->
+            <div class="tab-pane fade" id="filtros-panel" role="tabpanel">
+                <!-- Sección de Filtros -->
+                <div class="row justify-content-center mb-4">
+                    <div class="col-md-10 col-lg-8">
+                        <div class="card custom-card">
+                            <div class="card-header">
+                                <h3 class="card-title">Filtrar Información de Llamadas</h3>
+                            </div>
+                            <div class="card-body">
+                                <form id="filtros-form">
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label for="desde-fecha" class="form-label">Desde Fecha</label>
+                                            <input type="date" class="form-control" id="desde-fecha">
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label for="hasta-fecha" class="form-label">Hasta Fecha</label>
+                                            <input type="date" class="form-control" id="hasta-fecha">
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="cliente-filtro" class="form-label">Nombre del Cliente</label>
+                                        <select class="form-select" id="cliente-filtro-select">
+                                            <option value="">Todos los clientes</option>
+                                            {% for client in clients %}
+                                            <option value="{{ client }}">{{ client }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    
+                                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                        <button type="button" class="btn btn-secondary" id="export-excel-btn">
+                                            Exportar Excel
+                                        </button>
+                                        <button type="submit" class="btn btn-primary">
+                                            Aplicar Filtros
+                                        </button>
+                                    </div>
+                                </form>
+                                
+                                <div id="filtros-message" class="mt-3"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sección de Visualización -->
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card custom-card mb-4">
+                            <div class="card-header">
+                                <h3 class="card-title">Clientes con Mayor Cantidad de Llamadas</h3>
+                            </div>
+                            <div class="card-body">
+                                <canvas id="llamadas-chart" width="400" height="200"></canvas>
+                                <div id="chart-no-data" class="text-center text-muted d-none">
+                                    <p>No hay datos para mostrar. Aplique filtros en la sección de arriba.</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card custom-card">
+                            <div class="card-header">
+                                <h3 class="card-title">Detalle de Llamadas por Cliente</h3>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-striped" id="clientes-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Fecha</th>
+                                                <th>Nombre del Cliente</th>
+                                                <th>E-Mail</th>
+                                                <th>Teléfono</th>
+                                                <th>Cantidad Total de Llamadas</th>
+                                                <th>Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="clientes-table-body">
+                                            <tr id="table-no-data">
+                                                <td colspan="6" class="text-center text-muted">
+                                                    No hay datos para mostrar. Aplique filtros en la sección de arriba.
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                
+                                <div id="visualizacion-message" class="mt-3"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
