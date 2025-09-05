@@ -211,7 +211,23 @@ class LlamadasApp {
             button.disabled = true;
             button.textContent = 'Exportando...';
 
-            const response = await fetch('/api/export-excel');
+            // Check if we have current data to export
+            if (!this.currentData || this.currentData.length === 0) {
+                this.showMessage(document.getElementById('filtros-message'), 
+                               'No hay datos para exportar. Primero aplique filtros.', 'warning');
+                return;
+            }
+
+            // Send current table data to backend for Excel export
+            const response = await fetch('/api/export-excel', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    data: this.currentData
+                })
+            });
 
             if (response.ok) {
                 const blob = await response.blob();
@@ -451,12 +467,29 @@ class LlamadasApp {
         if (!dateString || dateString === 'N/A') return 'N/A';
         
         try {
-            const date = new Date(dateString);
-            return date.toLocaleDateString('es-ES', {
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit'
-            });
+            // Handle different date formats
+            let date;
+            
+            // If it's already in DD/MM/YYYY format, just return it
+            if (dateString.match(/^\d{2}\/\d{2}\/\d{4}$/)) {
+                return dateString;
+            }
+            
+            // If it's in YYYY-MM-DD format (ISO), convert it
+            if (dateString.match(/^\d{4}-\d{2}-\d{2}/)) {
+                // Split the date and create a new Date object to avoid timezone issues
+                const parts = dateString.split('-');
+                date = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+            } else {
+                date = new Date(dateString);
+            }
+            
+            // Format as DD/MM/YYYY
+            const day = date.getDate().toString().padStart(2, '0');
+            const month = (date.getMonth() + 1).toString().padStart(2, '0');
+            const year = date.getFullYear();
+            
+            return `${day}/${month}/${year}`;
         } catch (error) {
             return dateString;
         }

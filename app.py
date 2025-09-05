@@ -149,109 +149,82 @@ def send_reminder():
         app.logger.error(f"Error inesperado: {str(e)}")
         return jsonify({'success': False, 'error': 'Error interno del servidor'}), 500
 
-@app.route('/api/export-excel')
+@app.route('/api/export-excel', methods=['POST'])
 def export_excel():
-    """Export filtered data to Excel - gets data from the same filter webhook"""
+    """Export current table data to Excel"""
     try:
-        # Send an empty filter request to get all data for export
-        filter_data = {
-            'desde_fecha': '',
-            'hasta_fecha': '',
-            'cliente': '',
-            'timestamp': datetime.now().isoformat(),
-            'export': True  # Flag to indicate this is for export
+        # Get the data from the request body (sent from frontend)
+        request_data = request.get_json()
+        table_data = request_data.get('data', [])
+        
+        if not table_data:
+            return jsonify({'success': False, 'error': 'No hay datos para exportar'}), 404
+        
+        # Convert to DataFrame and then to Excel
+        df = pd.DataFrame(table_data)
+        
+        # Ensure proper column names in Spanish - map the actual webhook column names
+        column_mapping = {
+            'Fecha': 'Fecha',
+            'Nombre': 'Cliente',
+            'E-Mail': 'Email', 
+            'Teléfono': 'Teléfono',
+            'Cant. Llamadas': 'Cantidad Llamadas'
         }
         
-        # Get data from filter webhook
-        response = requests.post(N8N_FILTER_WEBHOOK, json=filter_data, timeout=30)
+        df.rename(columns=column_mapping, inplace=True)
         
-        if response.status_code == 200:
-            try:
-                webhook_data = response.json()
-                
-                # Check if response is an array (direct data) or object with 'data' property
-                if isinstance(webhook_data, list):
-                    data = webhook_data
-                else:
-                    data = webhook_data.get('data', [])
-                
-                if not data:
-                    return jsonify({'success': False, 'error': 'No hay datos para exportar'}), 404
-                
-                # Convert to DataFrame and then to Excel
-                df = pd.DataFrame(data)
-                
-                # Ensure proper column names in Spanish - map the actual webhook column names
-                column_mapping = {
-                    'Fecha': 'Fecha',
-                    'Nombre': 'Cliente',
-                    'E-Mail': 'Email', 
-                    'Teléfono': 'Teléfono',
-                    'Cant. Llamadas': 'Cantidad Llamadas'
-                }
-                
-                df.rename(columns=column_mapping, inplace=True)
-                
-                # Remove row_number column if it exists
-                if 'row_number' in df.columns:
-                    df = df.drop('row_number', axis=1)
-                
-                # Create Excel file in memory
-                from io import BytesIO
-                output = BytesIO()
-                
-                # Create Excel writer with proper buffer handling
-                writer = pd.ExcelWriter(output, engine='openpyxl')
-                df.to_excel(writer, sheet_name='Llamadas Clientes', index=False)
-                
-                # Get the workbook and worksheet for formatting
-                workbook = writer.book
-                worksheet = writer.sheets['Llamadas Clientes']
-                
-                # Format headers
-                from openpyxl.styles import Font, PatternFill, Alignment
-                header_font = Font(bold=True, color='FFFFFF')
-                header_fill = PatternFill(start_color='159947', end_color='159947', fill_type='solid')
-                
-                for cell in worksheet[1]:
-                    cell.font = header_font
-                    cell.fill = header_fill
-                    cell.alignment = Alignment(horizontal='center')
-                
-                # Auto-adjust column widths
-                for column in worksheet.columns:
-                    max_length = 0
-                    column = [cell for cell in column]
-                    for cell in column:
-                        try:
-                            if len(str(cell.value)) > max_length:
-                                max_length = len(str(cell.value))
-                        except:
-                            pass
-                    adjusted_width = min(max_length + 2, 50)
-                    worksheet.column_dimensions[column[0].column_letter].width = adjusted_width
-                
-                # Save and close the writer
-                writer.close()
-                
-                excel_data = output.getvalue()
-                
-                # Create response
-                response = make_response(excel_data)
-                response.headers['Content-Type'] = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-                response.headers['Content-Disposition'] = f'attachment; filename=llamadas_clientes_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx'
-                
-                return response
-            except ValueError as json_error:
-                app.logger.error(f"Error parsing JSON response from webhook for Excel export: {json_error}")
-                return jsonify({'success': False, 'error': 'Error al procesar respuesta del webhook'}), 500
-        else:
-            app.logger.error(f"Error al obtener datos para exportar: {response.status_code} - {response.text}")
-            return jsonify({'success': False, 'error': 'Error al obtener datos para exportación'}), 500
+        # Remove row_number column if it exists
+        if 'row_number' in df.columns:
+            df = df.drop('row_number', axis=1)
+        
+        # Create Excel file in memory
+        from io import BytesIO
+        output = BytesIO()
+        
+        # Create Excel writer with proper buffer handling
+        writer = pd.ExcelWriter(output, engine='openpyxl')
+        df.to_excel(writer, sheet_name='Llamadas Clientes', index=False)
+        
+        # Get the workbook and worksheet for formatting
+        workbook = writer.book
+        worksheet = writer.sheets['Llamadas Clientes']
+        
+        # Format headers
+        from openpyxl.styles import Font, PatternFill, Alignment
+        header_font = Font(bold=True, color='FFFFFF')
+        header_fill = PatternFill(start_color='159947', end_color='159947', fill_type='solid')
+        
+        for cell in worksheet[1]:
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = Alignment(horizontal='center')
+        
+        # Auto-adjust column widths
+        for column in worksheet.columns:
+            max_length = 0
+            column = [cell for cell in column]
+            for cell in column:
+                try:
+                    if len(str(cell.value)) > max_length:
+                        max_length = len(str(cell.value))
+                except:
+                    pass
+            adjusted_width = min(max_length + 2, 50)
+            worksheet.column_dimensions[column[0].column_letter].width = adjusted_width
+        
+        # Save and close the writer
+        writer.close()
+        
+        excel_data = output.getvalue()
+        
+        # Create response
+        response = make_response(excel_data)
+        response.headers['Content-Type'] = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        response.headers['Content-Disposition'] = f'attachment; filename=llamadas_clientes_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx'
+        
+        return response
             
-    except requests.exceptions.RequestException as e:
-        app.logger.error(f"Error de conexión: {str(e)}")
-        return jsonify({'success': False, 'error': 'Error de conexión con el servidor'}), 500
     except Exception as e:
         app.logger.error(f"Error inesperado: {str(e)}")
         return jsonify({'success': False, 'error': 'Error interno del servidor'}), 500
