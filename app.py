@@ -93,9 +93,16 @@ def submit_filter_data():
             try:
                 # Get the filtered data directly from the webhook response
                 webhook_data = response.json()
+                
+                # Check if response is an array (direct data) or object with 'data' property
+                if isinstance(webhook_data, list):
+                    data = webhook_data
+                else:
+                    data = webhook_data.get('data', [])
+                
                 return jsonify({
                     'success': True, 
-                    'data': webhook_data.get('data', []),
+                    'data': data,
                     'message': 'Datos filtrados obtenidos correctamente'
                 })
             except ValueError as json_error:
@@ -159,7 +166,12 @@ def export_csv():
         if response.status_code == 200:
             try:
                 webhook_data = response.json()
-                data = webhook_data.get('data', [])
+                
+                # Check if response is an array (direct data) or object with 'data' property
+                if isinstance(webhook_data, list):
+                    data = webhook_data
+                else:
+                    data = webhook_data.get('data', [])
                 
                 if not data:
                     return jsonify({'success': False, 'error': 'No hay datos para exportar'}), 404
@@ -167,16 +179,20 @@ def export_csv():
                 # Convert to DataFrame and then to CSV
                 df = pd.DataFrame(data)
                 
-                # Ensure proper column names in Spanish
+                # Ensure proper column names in Spanish - map the actual webhook column names
                 column_mapping = {
-                    'fecha': 'Fecha',
-                    'cliente': 'Cliente', 
-                    'email': 'Email',
-                    'telefono': 'Teléfono',
-                    'cantidad_llamadas': 'Cantidad Llamadas'
+                    'Fecha': 'Fecha',
+                    'Nombre': 'Cliente',
+                    'E-Mail': 'Email', 
+                    'Teléfono': 'Teléfono',
+                    'Cant. Llamadas': 'Cantidad Llamadas'
                 }
                 
                 df.rename(columns=column_mapping, inplace=True)
+                
+                # Remove row_number column if it exists
+                if 'row_number' in df.columns:
+                    df = df.drop('row_number', axis=1)
                 
                 # Create CSV
                 output = StringIO()

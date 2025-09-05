@@ -250,8 +250,8 @@ class LlamadasApp {
         // Aggregate data by client
         const clientData = {};
         data.forEach(item => {
-            const cliente = item.cliente || item.Nombre || 'Sin nombre';
-            const llamadas = parseInt(item.cantidad_llamadas || item['Cantidad Llamadas'] || 0);
+            const cliente = item.cliente || item.Nombre || item['Nombre del Cliente'] || 'Sin nombre';
+            const llamadas = parseInt(item.cantidad_llamadas || item['Cant. Llamadas'] || item['Cantidad Llamadas'] || 0);
             
             if (clientData[cliente]) {
                 clientData[cliente] += llamadas;
@@ -362,10 +362,10 @@ class LlamadasApp {
             const row = document.createElement('tr');
             
             const fecha = item.fecha || item.Fecha || 'N/A';
-            const cliente = item.cliente || item['Nombre del Cliente'] || item.Cliente || 'Sin nombre';
+            const cliente = item.cliente || item.Nombre || item['Nombre del Cliente'] || item.Cliente || 'Sin nombre';
             const email = item.email || item['E-Mail'] || item.Email || 'No disponible';
             const telefono = item.telefono || item.Teléfono || item.Telefono || 'No disponible';
-            const llamadas = item.cantidad_llamadas || item['Cantidad Total de Llamadas'] || item['Cantidad Llamadas'] || '0';
+            const llamadas = item.cantidad_llamadas || item['Cant. Llamadas'] || item['Cantidad Total de Llamadas'] || item['Cantidad Llamadas'] || '0';
 
             row.innerHTML = `
                 <td>${this.formatDate(fecha)}</td>
@@ -402,10 +402,10 @@ class LlamadasApp {
                 },
                 body: JSON.stringify({
                     fecha: cliente.fecha || cliente.Fecha,
-                    cliente: cliente.cliente || cliente['Nombre del Cliente'] || cliente.Cliente,
+                    cliente: cliente.cliente || cliente.Nombre || cliente['Nombre del Cliente'] || cliente.Cliente,
                     email: cliente.email || cliente['E-Mail'] || cliente.Email,
                     telefono: cliente.telefono || cliente.Teléfono || cliente.Telefono,
-                    cantidad_llamadas: cliente.cantidad_llamadas || cliente['Cantidad Total de Llamadas'] || cliente['Cantidad Llamadas']
+                    cantidad_llamadas: cliente.cantidad_llamadas || cliente['Cant. Llamadas'] || cliente['Cantidad Total de Llamadas'] || cliente['Cantidad Llamadas']
                 })
             });
 
