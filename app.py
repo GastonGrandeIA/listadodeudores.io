@@ -14,10 +14,10 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SESSION_SECRET", "fallback-secret-key")
 
 # n8n webhook URLs from environment variables
-N8N_DATA_WEBHOOK = os.getenv("N8N_DATA_WEBHOOK", "https://default-webhook-url.com/data")
-N8N_FILTER_WEBHOOK = os.getenv("N8N_FILTER_WEBHOOK", "https://default-webhook-url.com/filter")
+N8N_DATA_WEBHOOK = os.getenv("N8N_DATA_WEBHOOK", "https://8701a9311abe.ngrok-free.app/webhook-test/crear-clientes")
+N8N_FILTER_WEBHOOK = os.getenv("N8N_FILTER_WEBHOOK", "https://8701a9311abe.ngrok-free.app/webhook-test/buscar-clientes")
 N8N_REMINDER_WEBHOOK = os.getenv("N8N_REMINDER_WEBHOOK", "https://default-webhook-url.com/reminder")
-N8N_SHEET_DATA_WEBHOOK = os.getenv("N8N_SHEET_DATA_WEBHOOK", "https://default-webhook-url.com/sheet-data")
+N8N_SHEET_DATA_WEBHOOK = os.getenv("N8N_SHEET_DATA_WEBHOOK", "https://8701a9311abe.ngrok-free.app/webhook-test/buscar-clientes")
 
 # Predefined client list for dropdown
 PREDEFINED_CLIENTS = [
@@ -74,7 +74,7 @@ def submit_call_data():
 
 @app.route('/api/submit-filter-data', methods=['POST'])
 def submit_filter_data():
-    """Submit filter data to n8n webhook and get results"""
+    """Submit filter data to n8n webhook and get results directly from the same webhook"""
     try:
         data = request.get_json()
         
@@ -86,25 +86,24 @@ def submit_filter_data():
             'timestamp': datetime.now().isoformat()
         }
         
-        # Send to n8n filter webhook
+        # Send to n8n filter webhook and get the filtered data directly from it
         response = requests.post(N8N_FILTER_WEBHOOK, json=filter_data, timeout=30)
         
         if response.status_code == 200:
-            # Now get the filtered data from Google Sheets via n8n
-            sheet_response = requests.get(N8N_SHEET_DATA_WEBHOOK, timeout=30)
-            
-            if sheet_response.status_code == 200:
-                sheet_data = sheet_response.json()
+            try:
+                # Get the filtered data directly from the webhook response
+                webhook_data = response.json()
                 return jsonify({
                     'success': True, 
-                    'data': sheet_data.get('data', []),
+                    'data': webhook_data.get('data', []),
                     'message': 'Datos filtrados obtenidos correctamente'
                 })
-            else:
-                app.logger.error(f"Error al obtener datos de Google Sheets: {sheet_response.status_code}")
-                return jsonify({'success': False, 'error': 'Error al obtener datos filtrados'}), 500
+            except ValueError as json_error:
+                app.logger.error(f"Error parsing JSON response from webhook: {json_error}")
+                app.logger.error(f"Response text: {response.text}")
+                return jsonify({'success': False, 'error': 'Error al procesar respuesta del webhook'}), 500
         else:
-            app.logger.error(f"Error en webhook de filtros: {response.status_code}")
+            app.logger.error(f"Error en webhook de filtros: {response.status_code} - {response.text}")
             return jsonify({'success': False, 'error': 'Error al procesar filtros'}), 500
             
     except requests.exceptions.RequestException as e:
@@ -143,44 +142,58 @@ def send_reminder():
 
 @app.route('/api/export-csv')
 def export_csv():
-    """Export filtered data to CSV"""
+    """Export filtered data to CSV - gets data from the same filter webhook"""
     try:
-        # Get data from Google Sheets via n8n
-        response = requests.get(N8N_SHEET_DATA_WEBHOOK, timeout=30)
+        # Send an empty filter request to get all data for export
+        filter_data = {
+            'desde_fecha': '',
+            'hasta_fecha': '',
+            'cliente': '',
+            'timestamp': datetime.now().isoformat(),
+            'export': True  # Flag to indicate this is for export
+        }
+        
+        # Get data from filter webhook
+        response = requests.post(N8N_FILTER_WEBHOOK, json=filter_data, timeout=30)
         
         if response.status_code == 200:
-            data = response.json().get('data', [])
-            
-            if not data:
-                return jsonify({'success': False, 'error': 'No hay datos para exportar'}), 404
-            
-            # Convert to DataFrame and then to CSV
-            df = pd.DataFrame(data)
-            
-            # Ensure proper column names in Spanish
-            column_mapping = {
-                'fecha': 'Fecha',
-                'cliente': 'Cliente',
-                'email': 'Email',
-                'telefono': 'Teléfono',
-                'cantidad_llamadas': 'Cantidad Llamadas'
-            }
-            
-            df.rename(columns=column_mapping, inplace=True)
-            
-            # Create CSV
-            output = StringIO()
-            df.to_csv(output, index=False, encoding='utf-8-sig')
-            csv_data = output.getvalue()
-            
-            # Create response
-            response = make_response(csv_data)
-            response.headers['Content-Type'] = 'text/csv; charset=utf-8'
-            response.headers['Content-Disposition'] = f'attachment; filename=llamadas_clientes_{datetime.now().strftime("%Y%m%d_%H%M%S")}.csv'
-            
-            return response
+            try:
+                webhook_data = response.json()
+                data = webhook_data.get('data', [])
+                
+                if not data:
+                    return jsonify({'success': False, 'error': 'No hay datos para exportar'}), 404
+                
+                # Convert to DataFrame and then to CSV
+                df = pd.DataFrame(data)
+                
+                # Ensure proper column names in Spanish
+                column_mapping = {
+                    'fecha': 'Fecha',
+                    'cliente': 'Cliente', 
+                    'email': 'Email',
+                    'telefono': 'Teléfono',
+                    'cantidad_llamadas': 'Cantidad Llamadas'
+                }
+                
+                df.rename(columns=column_mapping, inplace=True)
+                
+                # Create CSV
+                output = StringIO()
+                df.to_csv(output, index=False, encoding='utf-8-sig')
+                csv_data = output.getvalue()
+                
+                # Create response
+                response = make_response(csv_data)
+                response.headers['Content-Type'] = 'text/csv; charset=utf-8'
+                response.headers['Content-Disposition'] = f'attachment; filename=llamadas_clientes_{datetime.now().strftime("%Y%m%d_%H%M%S")}.csv'
+                
+                return response
+            except ValueError as json_error:
+                app.logger.error(f"Error parsing JSON response from webhook for CSV export: {json_error}")
+                return jsonify({'success': False, 'error': 'Error al procesar respuesta del webhook'}), 500
         else:
-            app.logger.error(f"Error al obtener datos para exportar: {response.status_code}")
+            app.logger.error(f"Error al obtener datos para exportar: {response.status_code} - {response.text}")
             return jsonify({'success': False, 'error': 'Error al obtener datos para exportación'}), 500
             
     except requests.exceptions.RequestException as e:
