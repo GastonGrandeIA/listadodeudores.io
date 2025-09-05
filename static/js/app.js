@@ -39,7 +39,7 @@ class LlamadasApp {
         // Tab change events
         document.querySelectorAll('[data-bs-toggle="tab"]').forEach(tab => {
             tab.addEventListener('shown.bs.tab', (e) => {
-                if (e.target.id === 'visualizacion-tab') {
+                if (e.target.id === 'filtros-tab') {
                     this.refreshVisualization();
                 }
             });
@@ -177,10 +177,6 @@ class LlamadasApp {
                 this.currentData = result.data;
                 this.showMessage(messageDiv, result.message, 'success');
                 this.updateVisualization(result.data);
-                
-                // Switch to visualization tab
-                const vizTab = new bootstrap.Tab(document.getElementById('visualizacion-tab'));
-                vizTab.show();
             } else {
                 this.showMessage(messageDiv, result.error, 'danger');
             }
