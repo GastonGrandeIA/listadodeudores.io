@@ -1,0 +1,194 @@
+import os
+import logging
+import json
+from datetime import datetime, date
+from flask import Flask, render_template, request, jsonify, make_response
+import requests
+import pandas as pd
+from io import StringIO
+
+# Configure logging
+logging.basicConfig(level=logging.DEBUG)
+
+app = Flask(__name__)
+app.secret_key = os.environ.get("SESSION_SECRET", "fallback-secret-key")
+
+# n8n webhook URLs from environment variables
+N8N_DATA_WEBHOOK = os.getenv("N8N_DATA_WEBHOOK", "https://default-webhook-url.com/data")
+N8N_FILTER_WEBHOOK = os.getenv("N8N_FILTER_WEBHOOK", "https://default-webhook-url.com/filter")
+N8N_REMINDER_WEBHOOK = os.getenv("N8N_REMINDER_WEBHOOK", "https://default-webhook-url.com/reminder")
+N8N_SHEET_DATA_WEBHOOK = os.getenv("N8N_SHEET_DATA_WEBHOOK", "https://default-webhook-url.com/sheet-data")
+
+# Predefined client list for dropdown
+PREDEFINED_CLIENTS = [
+    "Juan Pérez",
+    "María González",
+    "Carlos Rodríguez",
+    "Ana Martínez",
+    "Luis García",
+    "Carmen López",
+    "José Hernández",
+    "Isabel Sánchez",
+    "Miguel Torres",
+    "Lucía Morales"
+]
+
+@app.route('/')
+def index():
+    """Render the main application page"""
+    return render_template('index.html', clients=PREDEFINED_CLIENTS)
+
+@app.route('/api/submit-call-data', methods=['POST'])
+def submit_call_data():
+    """Submit call data to n8n webhook"""
+    try:
+        data = request.get_json()
+        
+        # Validate required fields
+        if not data.get('fecha') or not data.get('cliente') or not data.get('llamadas'):
+            return jsonify({'success': False, 'error': 'Todos los campos son obligatorios'}), 400
+        
+        # Prepare data for webhook
+        webhook_data = {
+            'fecha': data['fecha'],
+            'cliente': data['cliente'],
+            'cantidad_llamadas': int(data['llamadas']),
+            'timestamp': datetime.now().isoformat()
+        }
+        
+        # Send to n8n webhook
+        response = requests.post(N8N_DATA_WEBHOOK, json=webhook_data, timeout=30)
+        
+        if response.status_code == 200:
+            return jsonify({'success': True, 'message': 'Datos enviados correctamente'})
+        else:
+            app.logger.error(f"Error en webhook: {response.status_code} - {response.text}")
+            return jsonify({'success': False, 'error': 'Error al enviar datos al webhook'}), 500
+            
+    except requests.exceptions.RequestException as e:
+        app.logger.error(f"Error de conexión con webhook: {str(e)}")
+        return jsonify({'success': False, 'error': 'Error de conexión con el servidor'}), 500
+    except Exception as e:
+        app.logger.error(f"Error inesperado: {str(e)}")
+        return jsonify({'success': False, 'error': 'Error interno del servidor'}), 500
+
+@app.route('/api/submit-filter-data', methods=['POST'])
+def submit_filter_data():
+    """Submit filter data to n8n webhook and get results"""
+    try:
+        data = request.get_json()
+        
+        # Prepare filter data for webhook
+        filter_data = {
+            'desde_fecha': data.get('desde_fecha'),
+            'hasta_fecha': data.get('hasta_fecha'),
+            'cliente': data.get('cliente', ''),
+            'timestamp': datetime.now().isoformat()
+        }
+        
+        # Send to n8n filter webhook
+        response = requests.post(N8N_FILTER_WEBHOOK, json=filter_data, timeout=30)
+        
+        if response.status_code == 200:
+            # Now get the filtered data from Google Sheets via n8n
+            sheet_response = requests.get(N8N_SHEET_DATA_WEBHOOK, timeout=30)
+            
+            if sheet_response.status_code == 200:
+                sheet_data = sheet_response.json()
+                return jsonify({
+                    'success': True, 
+                    'data': sheet_data.get('data', []),
+                    'message': 'Datos filtrados obtenidos correctamente'
+                })
+            else:
+                app.logger.error(f"Error al obtener datos de Google Sheets: {sheet_response.status_code}")
+                return jsonify({'success': False, 'error': 'Error al obtener datos filtrados'}), 500
+        else:
+            app.logger.error(f"Error en webhook de filtros: {response.status_code}")
+            return jsonify({'success': False, 'error': 'Error al procesar filtros'}), 500
+            
+    except requests.exceptions.RequestException as e:
+        app.logger.error(f"Error de conexión: {str(e)}")
+        return jsonify({'success': False, 'error': 'Error de conexión con el servidor'}), 500
+    except Exception as e:
+        app.logger.error(f"Error inesperado: {str(e)}")
+        return jsonify({'success': False, 'error': 'Error interno del servidor'}), 500
+
+@app.route('/api/send-reminder', methods=['POST'])
+def send_reminder():
+    """Send reminder for specific client to n8n webhook"""
+    try:
+        data = request.get_json()
+        
+        # Validate required client data
+        required_fields = ['fecha', 'cliente', 'email', 'telefono', 'cantidad_llamadas']
+        if not all(field in data for field in required_fields):
+            return jsonify({'success': False, 'error': 'Faltan datos del cliente'}), 400
+        
+        # Send to n8n reminder webhook
+        response = requests.post(N8N_REMINDER_WEBHOOK, json=data, timeout=30)
+        
+        if response.status_code == 200:
+            return jsonify({'success': True, 'message': 'Recordatorio enviado correctamente'})
+        else:
+            app.logger.error(f"Error en webhook de recordatorio: {response.status_code}")
+            return jsonify({'success': False, 'error': 'Error al enviar recordatorio'}), 500
+            
+    except requests.exceptions.RequestException as e:
+        app.logger.error(f"Error de conexión: {str(e)}")
+        return jsonify({'success': False, 'error': 'Error de conexión con el servidor'}), 500
+    except Exception as e:
+        app.logger.error(f"Error inesperado: {str(e)}")
+        return jsonify({'success': False, 'error': 'Error interno del servidor'}), 500
+
+@app.route('/api/export-csv')
+def export_csv():
+    """Export filtered data to CSV"""
+    try:
+        # Get data from Google Sheets via n8n
+        response = requests.get(N8N_SHEET_DATA_WEBHOOK, timeout=30)
+        
+        if response.status_code == 200:
+            data = response.json().get('data', [])
+            
+            if not data:
+                return jsonify({'success': False, 'error': 'No hay datos para exportar'}), 404
+            
+            # Convert to DataFrame and then to CSV
+            df = pd.DataFrame(data)
+            
+            # Ensure proper column names in Spanish
+            column_mapping = {
+                'fecha': 'Fecha',
+                'cliente': 'Cliente',
+                'email': 'Email',
+                'telefono': 'Teléfono',
+                'cantidad_llamadas': 'Cantidad Llamadas'
+            }
+            
+            df.rename(columns=column_mapping, inplace=True)
+            
+            # Create CSV
+            output = StringIO()
+            df.to_csv(output, index=False, encoding='utf-8-sig')
+            csv_data = output.getvalue()
+            
+            # Create response
+            response = make_response(csv_data)
+            response.headers['Content-Type'] = 'text/csv; charset=utf-8'
+            response.headers['Content-Disposition'] = f'attachment; filename=llamadas_clientes_{datetime.now().strftime("%Y%m%d_%H%M%S")}.csv'
+            
+            return response
+        else:
+            app.logger.error(f"Error al obtener datos para exportar: {response.status_code}")
+            return jsonify({'success': False, 'error': 'Error al obtener datos para exportación'}), 500
+            
+    except requests.exceptions.RequestException as e:
+        app.logger.error(f"Error de conexión: {str(e)}")
+        return jsonify({'success': False, 'error': 'Error de conexión con el servidor'}), 500
+    except Exception as e:
+        app.logger.error(f"Error inesperado: {str(e)}")
+        return jsonify({'success': False, 'error': 'Error interno del servidor'}), 500
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000, debug=True)
