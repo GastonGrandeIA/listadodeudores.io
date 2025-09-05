@@ -78,7 +78,7 @@ def submit_filter_data():
     try:
         data = request.get_json()
         
-        # Prepare filter data for webhook
+        # Prepare filter data for webhook - use field names without spaces for n8n compatibility
         filter_data = {
             'desde_fecha': data.get('desde_fecha'),
             'hasta_fecha': data.get('hasta_fecha'),
