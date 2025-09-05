@@ -1,0 +1,85 @@
+## Descripción del Proyecto
+
+Desarrollar una App en español con tres funcionalidades principales:
+
+1. Sección de Carga de información: Permitir registrar las llamadas de vendedores a clientes deudores. Para ello se podrá cargar la siguiente información:
+Fecha
+Nombre del Cliente
+Cantidad Llamadas
+2. Sección de Filtros para Visualizar la información: Permitir filtrar por los siguientes campos:
+Desde Fecha
+Hasta Fecha
+Nombre del Cliente
+3. Sección de visualización de información filtrada: mostrar el resultado de la búsqueda en forma de tabla, con la siguiente información:
+Fecha
+Nombre del Cliente
+E-Mail del cliente
+Teléfono
+Cantidad Llamadas
+Botón “Enviar Recordatorio”
+
+Todo el contenido debe estar en español.
+
+## Especificaciones Técnicas Obligatorias
+
+### Sección de Carga de información
+
+Implementar formulario para ingresar transacciones con exactamente estos campos:
+* Campo de carga de Fecha (selector de fecha con valor predeterminado a la fecha actual)
+* Campo de carga de Nombre del cliente (menú desplegable con opciones comunes + capacidad de crear personalizadas)
+* Campo de carga de Cantidad de Llamadas (numérico entero)
+* Debe enviar TODA esta información a un webhook de n8n
+* Esta sección debe estar separada de las otras dos, por ejemplo otra solapa, un botón que me permita definir si quiero cargar o consultar información.
+
+### Sección de Filtros para Visualizar la información
+
+Implementar formulario para ingresar transacciones con exactamente estos campos:
+* Campo de carga Desde Fecha (selector de fecha con valor predeterminado a la fecha actual)
+* Campo de carga Hasta Fecha (selector de fecha con valor predeterminado a la fecha actual)
+* Campo de carga de Nombre del cliente (menú desplegable con opciones comunes + capacidad de crear personalizadas)
+
+Estos datos de filtrado deben ser enviados a un webhook de n8n.
+Implementar opción de exportación masiva de transacciones (CSV)
+
+### Sección de visualización de información filtrada
+
+Crear exactamente estas visualizaciones (no añadir ni quitar elementos):
+* Gráfico de barras mostrando clientes con mayor cantidad de llamadas 
+* Tabla o grilla con la siguiente información:
+Fecha
+Nombre del Cliente
+E-Mail del cliente
+Teléfono
+Cantidad Total de Llamadas
+Botón “Enviar Recordatorio”. Este botón debe enviar una toda la información de ese cliente particular, a un webhook de n8n
+
+Toda esta información se obtiene del resultado de un google sheet enviado de un webhook de n8n.
+
+
+## Diseño Visual (Seguir exactamente)
+
+- Colores:
+* Verde: #159947
+* Fondo: #F9F9F9
+* Texto: #333333
+
+- Tipografía:
+* Títulos: Montserrat
+* Texto: Roboto
+* Tamaño base: 16px
+
+- Imagen encabezado de la App:
+* Tomar la imagen del siguiente link: https://drive.google.com/file/d/1EH07E3cb7xmsv18LAcAek1_A_DSKJVKA/view?usp=sharing
+
+
+## Requisitos Específicos
+
+- Todos los elementos de interfaz deben estar en español
+
+
+## Restricciones
+
+- No añadir características adicionales o páginas no especificadas
+- No implementar filtros o funcionalidades de personalización no mencionadas
+- No cambiar el esquema de colores especificado
+- No agregar navegación o secciones adicionales
